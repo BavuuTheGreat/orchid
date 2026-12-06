@@ -4,7 +4,7 @@ A blooming Phalaenopsis orchid drawn in ASCII characters that opens slowly in th
 
 - **Python (`app/orchid.py`)** builds the flower procedurally with NumPy: stem, leaves, bud, sepals, petals, lip, callus and column. Each part has its own soft edges, veins, shading and cast shadows, and its own timing. The engine outputs about 100 keyframes on an 84 × 77 character grid.
 - **FastAPI (`app/main.py`)** serves the page and the scene (about 100 KB gzipped). The scene is computed once at startup.
-- **Browser (`static/`)** plays the keyframes with `requestAnimationFrame`. It interpolates between keyframes, turns brightness into characters and colour, and adds the light, the glow, drifting dust and the letter-by-letter message.
+- **Browser (`static/`)** plays the keyframes with `requestAnimationFrame`. It interpolates between keyframes, turns brightness into characters and colour, and adds the light, the glow and drifting dust. It also adds a gentle wind sway that bends the stalk from its base, a slow breathing of the open flower and a band of light that passes over the petals. The message is set in Italianno and is written in letter by letter behind a soft moving edge.
 
 The whole piece runs for about 35 seconds. After that the flower keeps glowing and breathing until the page is closed. If the tab is hidden, the animation pauses, so the viewer never misses the bloom.
 
@@ -81,3 +81,4 @@ requirements.txt
 - Colours: `PALETTE` in `app/orchid.py`. The browser receives the palette from the server.
 - Flower shape: the `SEPALS`, `PETALS` and `LEAVES` tables, plus `draw_lip`.
 - Glow strength: the two `globalAlpha` values in `static/orchid.js`.
+- Wind: `const sway` in `static/orchid.js` (amplitude in character widths).

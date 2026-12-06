@@ -19,7 +19,8 @@
   for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
   const frames = times.map((_, k) => raw.subarray(k * N * 3, (k + 1) * N * 3));
 
-  const STEM = 1, BUD = 7;
+  const STEM = 1, LEAF = 2, BUD = 7;
+  const SHINES = [0, 0, 0, 1, 1, 0, 1, 0]; // petal, lip, column catch the passing light
   const RAMP = " .`,:;~+*xX#@";
   const STEM_RAMP = " .,:;||";
 
@@ -50,23 +51,13 @@
   halo.width = Math.ceil(cols / 4) + 4; halo.height = Math.ceil(rows / 4) + 4;
   const hctx = halo.getContext("2d");
 
-  // message letters
-  const text = msg.textContent;
-  msg.textContent = "";
-  const letters = [...text].map((c) => {
-    const s = document.createElement("span");
-    s.textContent = c;
-    s.setAttribute("aria-hidden", "true");
-    msg.appendChild(s);
-    return s;
-  });
 
   let W, H, dpr, fs, cw, ch, ox, oy, dust = [];
   function layout() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    const msgSpace = Math.max(70, H * 0.12);
+    const msgSpace = Math.max(84, H * 0.13);
     fs = Math.min((W * 0.94) / (cols * aspect), ((H - msgSpace) * 0.97) / rows);
     ch = fs; cw = fs * aspect;
     ox = (W - cols * cw) / 2;
@@ -100,7 +91,8 @@
   // ?t=20 jumps to a moment (handy for previews)
   let t = reduced ? TL.message : Number(new URLSearchParams(location.search).get("t")) || 0;
   let last = performance.now();
-  let shown = 0;
+  const [fcol, frow] = scene.flower, base = scene.base_row;
+  const rowDx = new Float32Array(rows);
 
   function frame(now) {
     // clamp dt so a hidden tab pauses the story instead of skipping it
@@ -145,6 +137,15 @@
     const glowK = (0.35 + 0.65 * bloom) * (0.75 + 0.25 * after * breath);
     const gd = gimg.data;
 
+    // wind: the stalk bends from its base, so higher rows travel further and a little later
+    const sway = cw * 1.6 * (0.3 + 0.7 * after) * smooth(4, 10, t);
+    for (let r = 0; r < rows; r++) {
+      const h = clamp((base - r) / (base - frow), 0, 1.3);
+      rowDx[r] = sway * h ** 1.7 * (Math.sin(0.55 * t - h * 0.7) + 0.45 * Math.sin(1.27 * t + 1.3 - h) + 0.15 * Math.sin(2.6 * t + 0.4));
+    }
+    const grow = 0.02 * after * (breath - 0.5); // the open flower gently breathes
+    const sheenAt = (((t - TL.final) / 8) % 1) * 2.2 - 0.6; // a slow band of light every 8 s
+
     ctx.font = `500 ${fs}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -157,7 +158,12 @@
       const m = (lb >= la ? B[j] : A[j]) || A[j] || B[j];
       const tone = Math.round(A[j + 2] + (B[j + 2] - A[j + 2]) * f);
       const L = l / 255;
-      const gain = exposure * (m === BUD ? 1 + 0.22 * budPulse : 1);
+      let gain = exposure * (m === BUD ? 1 + 0.22 * budPulse : 1);
+      if (SHINES[m] && after > 0) {
+        const c = i % cols, rr = (i / cols) | 0;
+        const band = ((c - fcol) * aspect + (rr - frow) * 0.7) / 44 + 0.5 - sheenAt;
+        gain *= 1 + 0.3 * after * Math.exp(-band * band * 90);
+      }
       const q = (m * 256 + tone) * 3, kk = (0.3 + 0.7 * L) * gain;
       const r = Math.min(255, lut[q] * kk), gg = Math.min(255, lut[q + 1] * kk), b = Math.min(255, lut[q + 2] * kk);
       const gl = L * L * glowK;
@@ -172,9 +178,10 @@
     ctx.globalCompositeOperation = "lighter";
     ctx.imageSmoothingEnabled = true;
     ctx.globalAlpha = 0.3;
-    ctx.drawImage(glow, ox - cw, oy - ch, (cols + 2) * cw, (rows + 2) * ch);
+    const gx = rowDx[Math.round(frow)];
+    ctx.drawImage(glow, ox - cw + gx, oy - ch, (cols + 2) * cw, (rows + 2) * ch);
     ctx.globalAlpha = 0.55;
-    ctx.drawImage(halo, ox - 9 * cw, oy - 9 * ch, halo.width * 4 * cw, halo.height * 4 * ch);
+    ctx.drawImage(halo, ox - 9 * cw + gx, oy - 9 * ch, halo.width * 4 * cw, halo.height * 4 * ch);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
 
@@ -184,7 +191,12 @@
       const ramp = m === STEM ? STEM_RAMP : RAMP;
       const idx = clamp(Math.round(L * (ramp.length - 1) + jitter[i]), 1, ramp.length - 1);
       ctx.fillStyle = `rgb(${cells[n + 3] | 0},${cells[n + 4] | 0},${cells[n + 5] | 0})`;
-      ctx.fillText(ramp[idx], ox + ((i % cols) + 0.5) * cw, oy + (((i / cols) | 0) + 0.5) * ch);
+      const c = i % cols, r = (i / cols) | 0;
+      const dc = c + 0.5 - fcol, dr = r + 0.5 - frow;
+      const s = 1 + grow * Math.exp(-(dc * dc * aspect * aspect + dr * dr) / 500);
+      let y = oy + (frow + dr * s) * ch;
+      if (m === LEAF && r > base - 8) y += ch * 0.3 * Math.sin(0.8 * t + Math.sign(dc) * 1.7) * Math.abs(dc) / 40;
+      ctx.fillText(ramp[idx], ox + (fcol + dc * s) * cw + rowDx[r], y);
     }
 
     // pollen drifting up from the open flower
@@ -198,11 +210,9 @@
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
     }
 
-    // the message, one letter at a time
-    if (t >= TL.message) {
-      const want = Math.min(letters.length, Math.floor((t - TL.message) / 0.085) + 1);
-      while (shown < want) letters[shown++].classList.add("on");
-    }
+    // the message is written in, letter by letter, behind a soft moving edge
+    const ink = clamp((t - TL.message) / 5.5);
+    msg.style.setProperty("--p", (ink * (2 - ink) * 1.2 - 0.1).toFixed(4));
 
     requestAnimationFrame(frame);
   }

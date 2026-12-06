@@ -22,7 +22,9 @@ def test_story_order():
     assert orchid.BUD in mats(13.0)
     final = mats(orchid.TIMELINE["final"])
     assert {orchid.PETAL, orchid.LIP, orchid.CALLUS, orchid.COLUMN, orchid.LEAF} <= final
-    assert orchid.BUD not in final
+    # the central bud is gone; only the spike's small buds (above the flower) remain
+    f = orchid.frame(orchid.TIMELINE["final"])
+    assert not (f[int(orchid.FY) - 6 :, :, 0] == orchid.BUD).any()
 
 
 def test_final_flower_is_roughly_symmetric():

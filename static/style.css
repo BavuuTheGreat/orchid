@@ -25,33 +25,21 @@ body {
 }
 
 #message {
+  --p: -0.1;
   position: fixed;
   left: 0;
   right: 0;
   margin: 0;
-  padding: 0 6vw;
+  padding: 0 4vw;
   text-align: center;
-  font-family: "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
-  font-style: italic;
-  font-weight: 300;
-  font-size: clamp(17px, 2.1vw, 26px);
-  letter-spacing: 0.09em;
-  color: #e8e0f2;
-  text-shadow: 0 0 18px rgba(196, 160, 230, 0.35);
+  font-family: "Italianno", "Snell Roundhand", "Apple Chancery", cursive;
+  font-weight: 400;
+  font-size: clamp(30px, 4.4vw, 50px);
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  color: #eee6f6;
+  text-shadow: 0 0 14px rgba(206, 170, 238, 0.45), 0 0 34px rgba(150, 100, 200, 0.25);
   pointer-events: none;
-}
-
-#message span {
-  display: inline-block;
-  white-space: pre;
-  opacity: 0;
-  filter: blur(6px);
-  transform: translateY(4px);
-  transition: opacity 1.8s ease, filter 2.2s ease, transform 2.2s ease;
-}
-
-#message span.on {
-  opacity: 0.88;
-  filter: blur(0);
-  transform: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--p) * 100% - 7%), transparent calc(var(--p) * 100% + 7%));
+  mask-image: linear-gradient(90deg, #000 calc(var(--p) * 100% - 7%), transparent calc(var(--p) * 100% + 7%));
 }

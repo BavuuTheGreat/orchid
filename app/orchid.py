@@ -41,6 +41,8 @@ TIMELINE = {
     "leaves": (5.0, 11.5),
     "bracts": (8.0, 11.0),
     "bud": (9.5, 14.5),
+    "spike": (9.0, 13.5),
+    "spike_buds": (11.5, 15.5),
     "dorsal": (14.5, 20.0),
     "lateral": (15.4, 21.2),
     "petal_l": (16.8, 23.6),
@@ -197,13 +199,13 @@ def draw_leaves(cv, t):
 
 # name, base offset (dx, dy), final angle, length, width, peak, blunt, bend, timeline key, bud angle
 SEPALS = [
-    ("lat_l", (-0.3, 0.6), -2.52, 16.0, 5.0, 0.52, 0.68, 0.05, "lateral", -0.22),
-    ("lat_r", (0.3, 0.6), 2.52, 16.0, 5.0, 0.52, 0.68, -0.05, "lateral", 0.22),
-    ("dorsal", (0.0, -0.4), 0.03, 17.0, 5.6, 0.55, 0.66, 0.02, "dorsal", 0.0),
+    ("lat_l", (-0.3, 0.6), -2.55, 15.5, 5.9, 0.52, 0.62, 0.05, "lateral", -0.22),
+    ("lat_r", (0.3, 0.6), 2.55, 15.5, 5.9, 0.52, 0.62, -0.05, "lateral", 0.22),
+    ("dorsal", (0.0, -0.4), 0.03, 16.5, 6.6, 0.56, 0.6, 0.02, "dorsal", 0.0),
 ]
 PETALS = [
-    ("pet_l", (-0.5, -0.6), -1.42, 20.0, 9.8, 0.62, 0.58, 0.05, "petal_l", -0.12),
-    ("pet_r", (0.5, -0.6), 1.42, 20.0, 9.8, 0.62, 0.58, -0.05, "petal_r", 0.12),
+    ("pet_l", (-0.5, -0.6), -1.37, 19.5, 11.2, 0.6, 0.5, 0.05, "petal_l", -0.12),
+    ("pet_r", (0.5, -0.6), 1.37, 19.5, 11.2, 0.6, 0.5, -0.05, "petal_r", 0.12),
 ]
 
 
@@ -218,11 +220,13 @@ def draw_tepal(cv, spec, t, seed):
     A = bud_ang + (ang - bud_ang) * pe
     u, v, e = blade(CX + dx, FY + dy, A, L, W, peak, blunt, bend * pe, wave=0.035, seed=seed)
 
-    veins = (0.5 + 0.5 * np.cos(v * np.pi * 7.0 + seed)) ** 6 * smoothstep(0.08, 0.3, u) * (1 - smoothstep(0.75, 1.0, u))
-    rim = 1 - smoothstep(0, 1.4, e)
-    base = 1 - smoothstep(0.0, 0.45, u)
-    lum = (0.74 + 0.2 * smoothstep(0.3, 2.5, e) - 0.3 * veins - 0.22 * base) * (0.94 + 0.06 * NOISE)
-    tone = 0.26 + 0.55 * veins * (1 - 0.45 * u) + 0.5 * base - 0.22 * rim
+    # fine pink veins fanning from the base, a rosy heart, pale near-white edges
+    veins = (0.5 + 0.5 * np.cos(v * np.pi * width * 0.85 + seed)) ** 8 * smoothstep(0.06, 0.25, u) * (1 - smoothstep(0.7, 0.98, u))
+    rim = 1 - smoothstep(0, 1.6, e)
+    base = 1 - smoothstep(0.0, 0.5, u)
+    toplight = smoothstep(6.0, -12.0, Y - FY)  # light falls from above
+    lum = (0.62 + 0.16 * smoothstep(0.3, 2.5, e) + 0.16 * toplight - 0.24 * veins - 0.18 * base) * (0.95 + 0.05 * NOISE)
+    tone = 0.22 + 0.6 * veins * (1 - 0.5 * u) + 0.55 * base - 0.3 * rim
     tone = tone + 0.35 * (1 - pe)  # backs of petals are pinker while folded
     cv.put(PETAL, cover(e), lum, clamp01(tone), e, 0.5)
 
@@ -242,10 +246,13 @@ def draw_lip(cv, t):
         lum = 0.66 + 0.25 * smoothstep(0, 1.0, e) - 0.2 * stripes
         tone = 0.05 + 0.55 * stripes + 0.1 * u
         cv.put(LIP, cover(e, 0.4), lum, clamp01(tone), e, 0.55)
+        ey, _ = ellipse(CX + side * 1.3, FY + 1.4, 0.9 * s, 1.5 * s)  # yellow throat, red-flecked
+        flecks = (NOISE > 0.6) * 0.8
+        cv.put(CALLUS, cover(ey, 0.4) * smoothstep(0.3, 0.8, p), 0.8 - 0.25 * flecks, 0.2 + flecks, ey, 0.0)
 
     # mid lobe, hanging down
     u, v, e = blade(CX, FY + 1.8, math.pi, 11.0 * s, 4.2 * s, peak=0.45, blunt=1.05)
-    spots = (NOISE > 0.72) * smoothstep(0.1, 0.4, u) * smoothstep(0.5, 1.5, e)
+    spots = (NOISE > 0.62) * smoothstep(0.05, 0.25, u) * (1 - smoothstep(0.55, 0.8, u)) * smoothstep(0.4, 1.2, e)
     lum = 0.74 + 0.22 * smoothstep(0, 1.4, e) - 0.25 * spots
     tone = 0.3 + 0.45 * smoothstep(0.2, 1.0, u) + 0.3 * spots - 0.2 * (1 - smoothstep(0, 1, e))
     cv.put(LIP, cover(e, 0.45), lum, clamp01(tone), e, 0.6)
@@ -261,8 +268,9 @@ def draw_lip(cv, t):
         cv.put(LIP, cover(e, 0.3) * smoothstep(0.3, 0.8, p), 0.7, 0.1, e, 0.0)
 
     # golden callus
-    ec, _ = ellipse(CX, FY + 2.6, 1.9, 1.4)
-    cv.put(CALLUS, cover(ec, 0.5) * smoothstep(0.2, 0.7, p), 0.85 + 0.1 * NOISE, 0.3 + 0.5 * NOISE, ec, 0.4)
+    ec, _ = ellipse(CX, FY + 2.8, 2.1, 1.6)
+    flecks = (NOISE > 0.7) * 1.0
+    cv.put(CALLUS, cover(ec, 0.5) * smoothstep(0.2, 0.7, p), 0.88 - 0.2 * flecks, 0.25 + 0.3 * NOISE + 0.5 * flecks, ec, 0.4)
 
 
 def draw_column(cv, t):
@@ -289,10 +297,40 @@ def draw_bud(cv, t):
     cv.put(BUD, cover(e) * fade, lum, tone, e, 0.4)
 
 
+# the spike arches on past the flower and ends in unopened buds, as in a real moth orchid
+SPIKE = ((CX + 0.3, FY - 1.0), (CX + 6.0, FY - 24.0), (CX + 18.0, FY - 17.0))
+
+
+def spike_point(s):
+    (x0, y0), (x1, y1), (x2, y2) = SPIKE
+    return ((1 - s) ** 2 * x0 + 2 * (1 - s) * s * x1 + s * s * x2,
+            (1 - s) ** 2 * y0 + 2 * (1 - s) * s * y1 + s * s * y2)
+
+
+def draw_spike(cv, t):
+    p = ease(progress(t, "spike"))
+    if p <= 0:
+        return
+    px, py = spike_point(np.linspace(0, p, 48)[:, None, None])
+    e = 0.5 - np.min(np.hypot(X - px, Y - py), axis=0)
+    cv.put(LEAF, cover(e, 0.35), 0.55, 0.85, e, 0.0)  # leaf ramp: reads in any direction
+    pb = progress(t, "spike_buds")
+    for sb, size, ang, delay in ((0.6, 3.6, -0.2, 0.0), (1.0, 3.0, 2.2, 0.35)):
+        q = ease_out(min(max((pb - delay) / (1 - delay), 0.0), 1.0))
+        if q <= 0:
+            continue
+        bx, by = spike_point(sb)
+        u, v, eb = blade(bx, by, ang, size * q, size * 0.48 * q, peak=0.5, blunt=0.9)
+        sheen = smoothstep(-0.7, -0.1, v) * (1 - smoothstep(-0.1, 0.4, v))
+        lum = 0.45 + 0.25 * smoothstep(0, 1.0, eb) + 0.2 * sheen
+        cv.put(BUD, cover(eb, 0.35), lum, clamp01(0.15 + 0.75 * u * q), eb, 0.3)
+
+
 def frame(t: float) -> np.ndarray:
     cv = Canvas()
     draw_leaves(cv, t)
     draw_stem(cv, t)
+    draw_spike(cv, t)
     draw_bud(cv, t)
     for i, spec in enumerate(SEPALS):
         draw_tepal(cv, spec, t, seed=i * 1.7)
@@ -311,6 +349,7 @@ def build_scene() -> dict:
         "rows": ROWS,
         "aspect": ASPECT,
         "flower": [CX / ASPECT, FY],  # flower centre in cell coordinates (col, row)
+        "base_row": STEM_BOTTOM,  # where the stalk is anchored; the browser sways everything above it
         "times": times,
         "timeline": TIMELINE,
         "palette": {str(k): [[tone, list(rgb)] for tone, rgb in v] for k, v in PALETTE.items()},
